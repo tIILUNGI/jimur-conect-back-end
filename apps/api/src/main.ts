@@ -13,9 +13,16 @@ dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
 async function bootstrap() {
+  const isProd = process.env.NODE_ENV === 'production';
+  if (isProd) {
+    const accessSecret = process.env.JWT_ACCESS_SECRET;
+    const refreshSecret = process.env.JWT_REFRESH_SECRET;
+    if (!accessSecret || !refreshSecret || accessSecret.startsWith('replace_') || refreshSecret.startsWith('replace_')) {
+      throw new Error('JWT_ACCESS_SECRET e JWT_REFRESH_SECRET devem ser definidos com valores fortes em produção.');
+    }
+  }
   const app = await NestFactory.create(AppModule);
   const webOrigin = process.env.WEB_ORIGIN ?? 'http://localhost:5173';
-  const isProd = process.env.NODE_ENV === 'production';
   if (isProd) app.getHttpAdapter().getInstance().set('trust proxy', 1);
 
   app.use(helmet());

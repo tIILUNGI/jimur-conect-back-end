@@ -13,15 +13,6 @@ function sha256(value: string) {
   return createHash('sha256').update(value).digest('hex');
 }
 
-function parseDurationMs(value: string, fallback: number) {
-  const m = /^(\d+)([smhd])$/.exec(value);
-  if (!m) return fallback;
-  const n = Number(m[1]);
-  const unit = m[2];
-  const mult = unit === 's' ? 1000 : unit === 'm' ? 60000 : unit === 'h' ? 3600000 : 86400000;
-  return n * mult;
-}
-
 @Injectable()
 export class AuthService {
   constructor(
@@ -31,10 +22,14 @@ export class AuthService {
   ) {}
 
   private accessSecret() {
-    return process.env.JWT_ACCESS_SECRET || 'dev-access-secret-change-me';
+    const secret = process.env.JWT_ACCESS_SECRET;
+    if (!secret && process.env.NODE_ENV === 'production') throw new Error('JWT_ACCESS_SECRET não configurado.');
+    return secret || 'dev-access-secret-change-me';
   }
   private refreshSecret() {
-    return process.env.JWT_REFRESH_SECRET || 'dev-refresh-secret-change-me';
+    const secret = process.env.JWT_REFRESH_SECRET;
+    if (!secret && process.env.NODE_ENV === 'production') throw new Error('JWT_REFRESH_SECRET não configurado.');
+    return secret || 'dev-refresh-secret-change-me';
   }
 
   async validateLogin(email: string, password: string, ip?: string, ua?: string) {

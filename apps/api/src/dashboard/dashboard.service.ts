@@ -14,7 +14,6 @@ export class DashboardService {
   }
 
   async summary(u?: Actor) {
-    const perms = u?.permissions || [];
     const canMembers = this.has(u, 'members.view');
     const canOrg = this.has(u, 'organization.view');
     const canAct = this.has(u, 'activities.view');

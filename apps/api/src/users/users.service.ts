@@ -1,13 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import * as argon2 from 'argon2';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { ROLE_CODES } from '../rbac/permissions.constants';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-
-const ADMIN_ROLE_CODES = [ROLE_CODES.DIRECTOR, ROLE_CODES.SECRETARIO_EXECUTIVO] as const;
 
 function sha256(value: string) {
   return createHash('sha256').update(value).digest('hex');
@@ -22,7 +19,8 @@ export class UsersService {
   constructor(private prisma: PrismaService, private audit: AuditService) {}
 
   private sanitizeUser(user: any) {
-    const { passwordHash, ...rest } = user;
+    const rest = { ...user };
+    delete rest.passwordHash;
     const roles = user.roles?.map((ur: any) => ({ code: ur.role.code, name: ur.role.name })) ?? [];
     return { ...rest, roles };
   }

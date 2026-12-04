@@ -7,7 +7,6 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { PasswordRecoveryConfirmDto, PasswordRecoveryRequestDto } from './dto/password-recovery.dto';
 import { Public } from '../common/decorators/public.decorator';
 import { CurrentUser, AuthUser } from '../common/decorators/current-user.decorator';
-import { JwtAuthGuard } from '../common/guards/jwt-auth.guard';
 
 function cookieOpts() {
   const secure = process.env.NODE_ENV === 'production';

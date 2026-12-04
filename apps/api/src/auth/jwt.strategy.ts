@@ -16,7 +16,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([cookieExtractor, ExtractJwt.fromAuthHeaderAsBearerToken()]),
       ignoreExpiration: false,
-      secretOrKey: process.env.JWT_ACCESS_SECRET || 'dev-access-secret-change-me',
+      secretOrKey: process.env.JWT_ACCESS_SECRET || (
+        process.env.NODE_ENV === 'production'
+          ? (() => { throw new Error('JWT_ACCESS_SECRET não configurado.'); })()
+          : 'dev-access-secret-change-me'
+      ),
     });
   }
 
