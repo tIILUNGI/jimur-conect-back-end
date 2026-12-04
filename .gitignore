@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Build output
+dist/
+coverage/
+*.tsbuildinfo
+
+# Runtime data
+uploads/
+storage/
+tmp/
+*.log
+
+# Prisma local artifacts
+prisma/dev.db

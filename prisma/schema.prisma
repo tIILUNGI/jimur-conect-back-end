@@ -1,0 +1,811 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_PASSWORD_CHANGE
+}
+
+enum AuditOutcome {
+  SUCCESS
+  FAILURE
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+  TRANSFERRED
+  DECEASED
+  OTHER
+}
+
+enum ActivityType {
+  PLANNED
+  ADDITIONAL
+}
+
+enum ActivityExecutionStatus {
+  PENDING
+  REALIZED
+  NOT_REALIZED
+}
+
+enum ActivityReviewStatus {
+  DRAFT
+  SUBMITTED
+  VALIDATED
+  RETURNED
+}
+
+enum ActivityProgramType {
+  ANNUAL
+  SEMESTRAL
+}
+
+enum ActivityProgramStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum MeetingStatus {
+  SCHEDULED
+  HELD
+  CANCELLED
+}
+
+enum CorrespondenceType {
+  INCOMING
+  OUTGOING
+}
+
+enum CorrespondenceStatus {
+  PENDING
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum FinancialType {
+  INCOME
+  EXPENSE
+}
+
+enum AssetStatus {
+  GOOD
+  FAIR
+  POOR
+  UNDER_MAINTENANCE
+  WRITTEN_OFF
+}
+
+enum NotificationStatus {
+  UNREAD
+  READ
+}
+
+model User {
+  id                 String     @id @default(cuid())
+  fullName           String
+  email              String     @unique
+  username           String?    @unique
+  phone              String?
+  passwordHash       String
+  status             UserStatus @default(PENDING_PASSWORD_CHANGE)
+  mustChangePassword Boolean    @default(true)
+  lastLoginAt        DateTime?
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  roles                   UserRole[]
+  passwordResetTokens     PasswordResetToken[] @relation("PasswordResetTarget")
+  passwordResetsRequested PasswordResetToken[] @relation("PasswordResetRequester")
+  sessions                Session[]
+  auditLogs               AuditLog[]           @relation("AuditActor")
+  auditTargets            AuditLog[]           @relation("AuditTargetUser")
+  committeeMembers        CommitteeMember[]
+  leadershipAssignments   LeadershipAssignment[]
+  activityStatusChanges   ActivityStatusHistory[] @relation("ActivityStatusChangedBy")
+  tasksAssigned           CommitteeTask[]        @relation("TaskAssignee")
+  tasksCreated            CommitteeTask[]        @relation("TaskCreator")
+  activityProgramsCreated ActivityProgram[]       @relation("ActivityProgramCreatedBy")
+  meetingsCreated         Meeting[]            @relation("MeetingCreatedBy")
+  minutesCreated          Minutes[]            @relation("MinutesCreatedBy")
+  correspondenceCreated   Correspondence[]     @relation("CorrespondenceCreatedBy")
+  financialTransactions   FinancialTransaction[] @relation("FinancialCreatedBy")
+  quotaPaymentsCreated    QuotaPayment[]       @relation("QuotaCreatedBy")
+  notifications           Notification[]
+  reportsCreated          Report[]             @relation("ReportCreatedBy")
+  committeeMeetingsCreated CommitteeMeeting[]  @relation("CommitteeMeetingCreatedBy")
+  committeeDocuments      CommitteeDocument[]  @relation("CommitteeDocumentUploadedBy")
+  committeeMessages       CommitteeMessage[]   @relation("CommitteeMessageAuthor")
+  storedFilesUploaded     StoredFile[]         @relation("StoredFileUploadedBy")
+
+  @@index([status])
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  name        String
+  description String?
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  users       UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  description String?
+  module      String
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  roles RolePermission[]
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+  assignedBy String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model Session {
+  id                  String    @id @default(cuid())
+  userId              String
+  refreshTokenHash    String    @unique
+  expiresAt           DateTime
+  revokedAt           DateTime?
+  replacedBySessionId String?
+  userAgent           String?
+  ipAddress           String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id            String    @id @default(cuid())
+  userId        String
+  requestedById String?
+  tokenHash     String    @unique
+  expiresAt     DateTime
+  usedAt        DateTime?
+  invalidatedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  user        User  @relation("PasswordResetTarget", fields: [userId], references: [id], onDelete: Cascade)
+  requestedBy User? @relation("PasswordResetRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model AuditLog {
+  id           String       @id @default(cuid())
+  actorUserId  String?
+  targetUserId String?
+  action       String
+  entityType   String
+  entityId     String?
+  outcome      AuditOutcome @default(SUCCESS)
+  metadata     Json?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime     @default(now())
+
+  actorUser  User? @relation("AuditActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+  targetUser User? @relation("AuditTargetUser", fields: [targetUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId])
+  @@index([targetUserId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  name      String
+  acronym   String?
+  location  String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ClassGroup {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members Member[]
+}
+
+model Committee {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  members     CommitteeMember[]
+  activities  Activity[]
+  reports     Report[]
+  tasks       CommitteeTask[]
+  committeeMeetings CommitteeMeeting[]
+  resourceRequests  CommitteeResourceRequest[]
+  documents         CommitteeDocument[]
+  messages          CommitteeMessage[]
+}
+
+model CommitteeMember {
+  id          String   @id @default(cuid())
+  committeeId String
+  userId      String
+  role        String   // SECRETARIO, VICE_SECRETARIO, COLABORADOR
+  createdAt   DateTime @default(now())
+
+  committee Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([committeeId, userId])
+  @@index([userId])
+}
+
+model LeadershipAssignment {
+  id        String    @id @default(cuid())
+  userId    String
+  title     String
+  body      String?   // Corpo Executivo, Corpo Directivo, etc.
+  mandate   String?
+  startDate DateTime?
+  endDate   DateTime?
+  isActive  Boolean   @default(true)
+  notes     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isActive])
+}
+
+model Member {
+  id                  String       @id @default(cuid())
+  memberNumber        String?      @unique
+  classGroupId        String?
+  fullName            String
+  parentage           String?
+  birthDate           DateTime?
+  naturalness         String?
+  municipality        String?
+  province            String?
+  nationality         String?
+  maritalStatus       String?
+  sex                 String?
+  address             String?
+  phone               String?
+  alternatePhone      String?
+  email               String?
+  memberCategory      String?      // pendente validação institucional
+  status              MemberStatus @default(ACTIVE)
+  baptismInfo         String?
+  baptismDate         DateTime?
+  admissionDate       DateTime?
+  admissionMode       String?
+  occurrences         String?
+  transfers           String?
+  absences            String?
+  previousRoles       String?
+  educationLevel      String?
+  course              String?
+  occupation          String?
+  profession          String?
+  guardianName        String?
+  guardianContact     String?
+  absenceReason       String?
+  notes               String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  classGroup ClassGroup?  @relation(fields: [classGroupId], references: [id], onDelete: SetNull)
+  events     MemberEvent[]
+  quotaPayments QuotaPayment[]
+
+  @@index([fullName])
+  @@index([status])
+  @@index([classGroupId])
+}
+
+model MemberEvent {
+  id        String   @id @default(cuid())
+  memberId  String
+  type      String
+  date      DateTime?
+  details   String?
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId])
+}
+
+model ActivityProgram {
+  id          String                @id @default(cuid())
+  title       String
+  type        ActivityProgramType
+  year        Int
+  semester    Int?                  // 1 or 2 when SEMESTRAL
+  description String?
+  status      ActivityProgramStatus @default(DRAFT)
+  createdById String?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  createdBy  User?      @relation("ActivityProgramCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  activities Activity[]
+
+  @@index([year, type])
+}
+
+model Activity {
+  id                    String                  @id @default(cuid())
+  committeeId           String
+  programId             String?
+  title                 String
+  type                  ActivityType
+  description           String?
+  objective             String?
+  target                String?
+  plannedDate           DateTime?
+  effectiveDate         DateTime?
+  location              String?
+  theme                 String?
+  preacher              String?
+  responsible           String?
+  observations          String?
+  executionStatus       ActivityExecutionStatus @default(PENDING)
+  reviewStatus          ActivityReviewStatus    @default(DRAFT)
+  resultSummary         String?
+  objectiveCompletion   Int?                    // 0-100
+  nonRealizationReason  String?
+  createdBy             String?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  committee   Committee               @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  program     ActivityProgram?        @relation(fields: [programId], references: [id], onDelete: SetNull)
+  history     ActivityStatusHistory[]
+  attachments ActivityAttachment[]
+  tasks       CommitteeTask[]
+
+  @@index([committeeId])
+  @@index([programId])
+  @@index([executionStatus])
+  @@index([plannedDate])
+}
+
+enum CommitteeTaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  OVERDUE
+  CANCELLED
+}
+
+enum CommitteeTaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+model CommitteeTask {
+  id                String                @id @default(cuid())
+  committeeId       String
+  activityId        String?
+  title             String
+  description       String?
+  assigneeId        String?
+  dueDate           DateTime?
+  priority          CommitteeTaskPriority @default(NORMAL)
+  status            CommitteeTaskStatus   @default(TODO)
+  difficulty        String?
+  cancellationReason String?
+  createdById       String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  committee Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  activity  Activity? @relation(fields: [activityId], references: [id], onDelete: SetNull)
+  assignee  User?     @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  createdBy User?     @relation("TaskCreator", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([committeeId, status])
+  @@index([activityId])
+  @@index([dueDate])
+}
+
+model CommitteeMeeting {
+  id          String   @id @default(cuid())
+  committeeId String
+  title       String
+  date        DateTime
+  location    String?
+  agenda      String?
+  minutes     String?
+  decisions   String?
+  status      String   @default("SCHEDULED")
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  committee Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("CommitteeMeetingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([committeeId, date])
+}
+
+model CommitteeResourceRequest {
+  id            String   @id @default(cuid())
+  committeeId   String
+  title         String
+  description   String?
+  estimatedCost Decimal? @db.Decimal(14, 2)
+  status        String   @default("SUBMITTED")
+  decisionNotes String?
+  createdById   String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  committee Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+
+  @@index([committeeId, status])
+}
+
+model CommitteeDocument {
+  id          String   @id @default(cuid())
+  committeeId String
+  title       String
+  category    String
+  year        Int?
+  semester    Int?
+  activityId  String?
+  filePath    String?
+  notes       String?
+  uploadedById String?
+  createdAt   DateTime @default(now())
+
+  committee Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  uploadedBy User? @relation("CommitteeDocumentUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([committeeId, category])
+  @@index([year, semester])
+}
+
+model CommitteeMessage {
+  id          String   @id @default(cuid())
+  committeeId String
+  subject     String
+  content     String
+  kind        String   @default("INTERNAL")
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  committee Committee @relation(fields: [committeeId], references: [id], onDelete: Cascade)
+  createdBy User? @relation("CommitteeMessageAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([committeeId, createdAt])
+}
+
+model ActivityStatusHistory {
+  id            String                   @id @default(cuid())
+  activityId    String
+  previousStatus ActivityExecutionStatus?
+  newStatus     ActivityExecutionStatus
+  previousReview ActivityReviewStatus?
+  newReview     ActivityReviewStatus?
+  reason        String?
+  resultSummary String?
+  objectiveCompletion Int?
+  changedById   String?
+  createdAt     DateTime                 @default(now())
+
+  activity  Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  changedBy User?    @relation("ActivityStatusChangedBy", fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([activityId])
+}
+
+model ActivityAttachment {
+  id         String   @id @default(cuid())
+  activityId String
+  fileName   String
+  filePath   String
+  mimeType   String?
+  size       Int?
+  uploadedBy String?
+  createdAt  DateTime @default(now())
+
+  activity Activity @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([activityId])
+}
+
+model Meeting {
+  id          String        @id @default(cuid())
+  title       String
+  meetingType String?
+  date        DateTime
+  location    String?
+  agenda      String?
+  status      MeetingStatus @default(SCHEDULED)
+  notes       String?
+  createdById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  createdBy User?        @relation("MeetingCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  attendance Attendance[]
+  minutes    Minutes[]
+
+  @@index([date])
+}
+
+model Attendance {
+  id        String   @id @default(cuid())
+  meetingId String
+  name      String
+  role      String?
+  present   Boolean  @default(false)
+  notes     String?
+
+  meeting Meeting @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+
+  @@index([meetingId])
+}
+
+model Minutes {
+  id          String   @id @default(cuid())
+  meetingId   String?
+  title       String
+  content     String
+  status      String   @default("DRAFT") // DRAFT, APPROVED
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  meeting   Meeting? @relation(fields: [meetingId], references: [id], onDelete: SetNull)
+  createdBy User?    @relation("MinutesCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+}
+
+model Correspondence {
+  id            String               @id @default(cuid())
+  type          CorrespondenceType
+  reference     String?
+  sender        String?
+  recipient     String?
+  subject       String
+  date          DateTime
+  status        CorrespondenceStatus @default(PENDING)
+  responsible   String?
+  notes         String?
+  attachmentPath String?
+  createdById   String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  createdBy User? @relation("CorrespondenceCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([type, date])
+}
+
+model DocumentRecord {
+  id         String   @id @default(cuid())
+  title      String
+  category   String
+  filePath   String?
+  notes      String?
+  createdBy  String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([category])
+}
+
+model Budget {
+  id        String   @id @default(cuid())
+  year      Int
+  period    String?
+  status    String   @default("DRAFT")
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items BudgetItem[]
+
+  @@unique([year, period])
+}
+
+model BudgetItem {
+  id             String   @id @default(cuid())
+  budgetId       String
+  rubric         String
+  type           FinancialType
+  plannedAmount  Decimal  @db.Decimal(14, 2)
+  notes          String?
+
+  budget Budget @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+
+  @@index([budgetId])
+}
+
+model FinancialTransaction {
+  id          String        @id @default(cuid())
+  type        FinancialType
+  description String
+  amount      Decimal       @db.Decimal(14, 2)
+  date        DateTime
+  category    String?
+  sourceOrPayee String?
+  purpose     String?
+  receiptPath String?
+  createdById String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  createdBy User? @relation("FinancialCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  quotaPayment QuotaPayment? @relation("QuotaTransaction")
+
+  @@index([type, date])
+}
+
+model QuotaPayment {
+  id            String   @id @default(cuid())
+  memberId      String
+  year          Int
+  amount        Decimal  @db.Decimal(14, 2)
+  paidAt        DateTime @default(now())
+  note          String?
+  transactionId String?  @unique
+  createdById   String?
+  createdAt     DateTime @default(now())
+
+  member      Member                @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  transaction FinancialTransaction? @relation("QuotaTransaction", fields: [transactionId], references: [id], onDelete: SetNull)
+  createdBy   User?                 @relation("QuotaCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([memberId, year])
+  @@index([year])
+}
+
+model Asset {
+  id           String      @id @default(cuid())
+  code         String?     @unique
+  name         String
+  description  String?
+  category     String?
+  acquisitionDate DateTime?
+  value        Decimal?    @db.Decimal(14, 2)
+  location     String?
+  status       AssetStatus @default(GOOD)
+  responsible  String?
+  notes        String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  movements AssetMovement[]
+}
+
+model AssetMovement {
+  id        String   @id @default(cuid())
+  assetId   String
+  type      String
+  date      DateTime @default(now())
+  details   String?
+  createdBy String?
+
+  asset Asset @relation(fields: [assetId], references: [id], onDelete: Cascade)
+
+  @@index([assetId])
+}
+
+model Report {
+  id          String   @id @default(cuid())
+  type        String
+  title       String
+  periodStart DateTime?
+  periodEnd   DateTime?
+  committeeId String?
+  status      String   @default("DRAFT")
+  content     Json?
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  committee Committee? @relation(fields: [committeeId], references: [id], onDelete: SetNull)
+  createdBy User?      @relation("ReportCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([type])
+  @@index([committeeId])
+}
+
+model Notification {
+  id        String             @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String?
+  status    NotificationStatus @default(UNREAD)
+  metadata  Json?
+  createdAt DateTime           @default(now())
+  readAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+
+enum StoredFileKind {
+  DOCUMENT
+  RECEIPT
+  EVIDENCE
+  OTHER
+}
+
+model StoredFile {
+  id           String         @id @default(uuid())
+  originalName String
+  mimeType     String
+  size         Int
+  storagePath  String
+  kind         StoredFileKind @default(OTHER)
+  entityType   String?
+  entityId     String?
+  uploadedById String?
+  createdAt    DateTime       @default(now())
+
+  uploadedBy User? @relation("StoredFileUploadedBy", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([uploadedById])
+  @@map("stored_files")
+}

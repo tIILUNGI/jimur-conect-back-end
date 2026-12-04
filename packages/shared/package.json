@@ -1,0 +1,17 @@
+{
+  "name": "@jimur/shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "echo \"(shared) lint não configurado na Tarefa 1.1\"",
+    "test": "echo \"(shared) sem testes na Tarefa 1.1\""
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2"
+  }
+}
