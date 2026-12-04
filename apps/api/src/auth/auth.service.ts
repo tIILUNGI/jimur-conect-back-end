@@ -149,7 +149,6 @@ export class AuthService {
       await this.audit.log({ actorUserId: user.id, targetUserId: user.id, action: 'AUTH_PASSWORD_RECOVERY_REQUESTED', entityType: 'User', entityId: user.id, outcome: 'SUCCESS', ipAddress: ip, userAgent: ua });
       // DEV ONLY: return token in non-production? Better log to server console in dev. Never expose in API response in prod.
       if (process.env.NODE_ENV !== 'production') {
-        // eslint-disable-next-line no-console
         console.log(`[DEV] Password recovery token for ${user.email}: ${rawToken}`);
       }
     }

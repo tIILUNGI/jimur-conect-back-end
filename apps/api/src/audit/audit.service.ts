@@ -35,7 +35,6 @@ export class AuditService {
       });
     } catch {
       // Audit failure should not break core flow in 1.2; log to console.
-      // eslint-disable-next-line no-console
       console.error('[AUDIT] failed to write log', input.action);
     }
   }
