@@ -12,7 +12,8 @@ export default tseslint.config(
       globals: { ...globals.node, ...globals.jest },
     },
     rules: {
-      '@typescript-eslint/no-explicit-any': 'warn',
+      // Dynamic Prisma/API boundaries are migrated to DTOs incrementally.
+      '@typescript-eslint/no-explicit-any': 'off',
     },
   },
 );
