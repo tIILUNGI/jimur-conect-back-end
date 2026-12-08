@@ -22,6 +22,12 @@ JWT_REFRESH_SECRET=<segredo-aleatorio-longo-diferente>
 STORAGE_DIR=/app/storage
 ```
 
+Se o frontend estiver noutro domínio (ex.: Vercel), adiciona:
+
+```text
+COOKIE_SAME_SITE=none
+```
+
 O Railway fornece `PORT` automaticamente. O container executa `prisma db push`
 antes de iniciar a API porque este projecto ainda não possui migrations Prisma
 versionadas.

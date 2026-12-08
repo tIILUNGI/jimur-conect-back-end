@@ -10,10 +10,11 @@ import { CurrentUser, AuthUser } from '../common/decorators/current-user.decorat
 
 function cookieOpts() {
   const secure = process.env.NODE_ENV === 'production';
+  const sameSite = (process.env.COOKIE_SAME_SITE as 'lax' | 'strict' | 'none' | undefined) ?? 'lax';
   return {
     httpOnly: true,
-    secure,
-    sameSite: 'lax' as const,
+    secure: sameSite === 'none' ? true : secure,
+    sameSite,
     path: '/',
   };
 }
