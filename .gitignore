@@ -13,7 +13,7 @@ coverage/
 *.tsbuildinfo
 
 # Runtime data
-uploads/
+/uploads/
 storage/
 tmp/
 *.log
