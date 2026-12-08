@@ -5,17 +5,21 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ExpressAdapter } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import cookieParser from 'cookie-parser';
-import helmet from 'helmet';
-import express from 'express';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const cookieParser = require('cookie-parser');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const helmet = require('helmet');
 import type { INestApplication } from '@nestjs/common';
 import { AppModule } from './modules/app.module';
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const express = require('express');
 
 dotenv.config({ path: path.resolve(process.cwd(), '.env') });
 dotenv.config({ path: path.resolve(process.cwd(), '../../.env') });
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
 
-export async function createApp(): Promise<{ app: INestApplication; server: express.Express }> {
+export async function createApp(): Promise<{ app: INestApplication; server: any }> {
   const isProd = process.env.NODE_ENV === 'production';
   if (isProd) {
     const accessSecret = process.env.JWT_ACCESS_SECRET;
